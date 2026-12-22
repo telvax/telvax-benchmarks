@@ -65,5 +65,8 @@ WORKDIR /workspace/benchmark
 COPY . /workspace/benchmark
 RUN chmod +x scripts/*.sh
 
+# Prebuild the Rust core so compilation is outside timed runs.
+RUN cd /workspace/benchmark/implementations/rust && cargo build --release --locked
+
 ENTRYPOINT ["/workspace/benchmark/scripts/docker-entrypoint.sh"]
 CMD ["bash"]

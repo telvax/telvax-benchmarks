@@ -14,6 +14,7 @@ for scale in $SCALES; do
   for lang in python telvax rust julia mojo; do
     case "$lang" in
       python) ;;
+      rust) ;;
       *) echo "SKIP $lang/$scale: implementation not yet added"; continue ;;
     esac
     for i in $(seq 1 "$WARMUP"); do
