@@ -88,7 +88,7 @@ reproducibility. Results are written to the mounted `results/` directory.
 | Python | 0.170 s | 1.00x | 254 MB | 0.830499 | 0.008734 | 0.261214 |
 | Mojo | 0.411 s | 0.41x | 347 MB | 0.830499 | 0.008734 | 0.261214 |
 | Julia | 8.232 s | 0.02x | 682 MB | 0.830499 | 0.008734 | 0.261214 |
-| Telvax 1.1.0-rc.2 | 40.908 s | 0.00x | 336 MB | 0.813009 | 0.000000 | 0.155128 |
+| Telvax 1.1.0-rc.2 (baseline) | 40.908 s | 0.00x | 336 MB | 0.813009 | 0.000000 | 0.155128 |
 
 Python, Rust, Julia and Mojo have **exact SHA-256 parity** on the feature
 matrix and predictions (small and medium). Telvax v1.1.0-rc.2 matches the
@@ -117,3 +117,14 @@ scripts/generate-data.sh medium
 
 Telvax medium and all `large` (10M) results are reserved for the x86-64 host
 with RTX 5090 / Ryzen 7800X / 32 GB via Docker.
+
+### Telvax after #639–#646 (same small protocol, median of 7)
+
+| Language | Total | Peak RAM | AUC / F1 / log loss | Checksums |
+|---|---:|---:|---|---|
+| Telvax updated | 24.080 s | 303.6 MB | exact Python parity | exact (features + predictions) |
+
+Breakdown: features 0.67 s (was 9.02 s), training 0.85 s (was 14.07 s),
+inference 0.008 s (was 0.355 s). Split+standardize remains ~16 s and RAM
+303.6 MB; the remaining goals (<= Python total, RAM <= 178 MB) are tracked in
+`telvax/telvax#638` and RFC 0047 §4. See `docs/parity.md`.

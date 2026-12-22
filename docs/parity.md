@@ -15,29 +15,30 @@ metrics), seed `20261222`, contract in `docs/spec.md`.
 These implementations use Polars-compatible pairwise summation and the same
 stable sigmoid / rank-based AUC formulas.
 
-## Telvax (v1.1.0-rc.2, core mode)
+## Telvax (updated; v1.1.0-rc.2 baseline + #639–#646)
 
-Telvax v1.1.0-rc.2 corresponds to commit `f97e7a3` (`telvax --version` prints
-`1.0.0` because the release version is injected by the release workflow, not
-by `Cargo.toml`).
+v1.1.0-rc.2 corresponds to commit `f97e7a3` (`telvax --version` prints `1.0.0`
+because the release version is injected by the release workflow, not by
+`Cargo.toml`). The baseline rc.2 core pipeline had a numerical divergence from
+BLAS accumulation order (AUC 0.813009 vs 0.830499, F1 0.000000 vs 0.008734,
+log loss 0.155128 vs 0.261214).
 
-- Cleaning, 9 features, temporal split and train-only standardization match
-  Python to ~3.4e-12 (verified on the first 4096 standardized rows).
-- The first SGD mini-batch gradient matches Python to ~1e-11.
-- Over 20 epochs, the different floating-point accumulation order of Telvax's
-  native `std.tensor.matmul` vs BLAS amplifies that 1e-11 difference into a
-  different optimization trajectory: on small, AUC 0.8130 vs 0.8305, F1 0.0000
-  vs 0.0087, log loss 0.1551 vs 0.2612. This is a real numerical difference,
-  reported as-is and outside the configured `auc_tolerance`/`f1_tolerance`.
-- Telvax does not currently expose raw float64 bytes for the SHA-256 checksum
-  of features/predictions, so its checksums are not comparable to the other
-  four languages.
+After #639 (pairwise-128 deterministic accumulation), #642 (native streaming
+`std.ml.fit_logistic_sgd`), #640 (`std.bytes.from_floats`), #641 (native sort
+with Float keys), #643 (amortized O(1) append) and #645 (Arrow-native lowering
+of the canonical feature SQL), the Telvax pipeline reaches **exact SHA-256
+parity on features and predictions** and exact AUC/F1/log loss on small:
 
-### Performance findings while building the Telvax pipeline
+- features: `6538b82ddfa949a00bd93ecb167841aaf1382be0926e5eadf045b391003239f1`
+- predictions: `54081006254d793e15ce9adaafc745d43966f3fb93edb87f28450a838724f801`
+- AUC 0.830499 / F1 0.008734 / log loss 0.261214
 
-- `xtr = xtr + [x]` in a 79k-row loop was O(n^2) (579 s); replaced with a
-  single-pass `std.iter.map` (15 s).
-- `std.iter.sort_by` with an interpreted comparator cost 432 s for 19,827 rows;
-  replaced with `std.iter.sort_by_key` over `int(prob * 1e9)` (1.1 s).
-- Core SGD uses native `Tensor[f64, 4096, 9]` matmul/sigmoid/transpose with
-  zero-padded last batch and 0.5 targets for padded rows.
+Measured small (median of 7): **24.080 s / 303.6 MB** vs baseline rc.2
+40.908 s / 336.1 MB (stages: features 0.67 s, split+standardize ~16 s,
+training 0.85 s, inference 0.008 s).
+
+Remaining performance gap to the benchmark goals (total <= 0.170 s, RAM <= 178 MB,
+throughput >= 1.5x) is tracked in **telvax/telvax#638** and RFC 0047 §4:
+split+standardize and inference still materialize `List[Row]` and
+`List[List[Float]]` copies instead of zero-copy `Column[Float]` / `Tensor[f64, N]`
+views and batch streaming.
