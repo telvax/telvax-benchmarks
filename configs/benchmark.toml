@@ -1,0 +1,26 @@
+[benchmark]
+name = "fraud-detection-pipeline"
+seed = 20261222
+scales = { small = 100000, medium = 1000000, large = 10000000 }
+fraud_rate = 0.01
+null_amount_rate = 0.005
+null_country_rate = 0.003
+null_device_rate = 0.002
+duplicate_rate = 0.001
+
+[protocol]
+warmup_runs = 2
+measured_runs = 7
+statistic = "median"
+clean_process_run = true
+
+[training]
+epochs = 20
+learning_rate = 0.01
+batch_size = 4096
+l2 = 0.0001
+
+[quality]
+numeric_tolerance = 0.0001
+auc_tolerance = 0.001
+f1_tolerance = 0.001

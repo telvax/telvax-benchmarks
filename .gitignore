@@ -1,0 +1,7 @@
+.venv/
+datasets/fixtures/*.parquet
+results/raw/
+results/aggregated/
+results/charts/
+__pycache__/
+target/
