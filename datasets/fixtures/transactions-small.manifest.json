@@ -7,6 +7,6 @@
   "null_country": 300,
   "null_device": 187,
   "duplicate_rows_injected": 101,
-  "parquet_sha256": "e304add248af2d62acd8ce66cf6b62cf9717c690c408a4d3c87e18e0f7f6f4e9",
-  "bytes": 2157465
+  "parquet_sha256": "376c8a79f94fe1e453208d90ba53d7aebc7ddb4178b7aa4af9b31299a1561eaa",
+  "bytes": 2455110
 }
