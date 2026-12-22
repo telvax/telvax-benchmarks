@@ -55,9 +55,13 @@ fn dot(a: List[Float], b: List[Float]) -> Float:
         s = s + a[i] * b[i]
     return s
 
+fn checksum(values: List[Float]) -> Text:
+    let rounded = std.iter.map(values, x => std.math.round_to(x, 9))
+    return std.encoding.hex(std.crypto.sha256(std.bytes.from_floats(rounded)))
+
 fn auc_of(pairs: List[Pair]) -> Float:
     var sorted = pairs
-    std.iter.sort_by_key(sorted, x => int(x.p * 1000000000.0))
+    std.iter.sort_by_key(sorted, x => x.p)
     let n = int(std.iter.len(sorted))
     let pos = int(std.iter.sum(std.iter.map(sorted, x => x.y)))
     let neg = n - pos
@@ -66,9 +70,9 @@ fn auc_of(pairs: List[Pair]) -> Float:
     var rank_sum = 0.0
     var i = 0
     while i < n:
-        let p = int(sorted[i].p * 1000000000.0)
+        let p = sorted[i].p
         var j = i + 1
-        while j < n and int(sorted[j].p * 1000000000.0) == p:
+        while j < n and sorted[j].p == p:
             j = j + 1
         let avg_rank = float(i + 1 + j) / 2.0
         for k in range(i, j):
@@ -77,7 +81,7 @@ fn auc_of(pairs: List[Pair]) -> Float:
         i = j
     return (rank_sum - float(pos * (pos + 1)) / 2.0) / float(pos * neg)
 
-fn main(path = "datasets/fixtures/transactions-small.parquet", epochs = 20, out = "") -> Text:
+fn main(path = "datasets/fixtures/transactions-small.parquet", epochs: Int = 20, out = "") -> Text:
     let t0 = std.time.now()
     let t: Table[TxRow] = std.table.read_parquet(path)
     let t_ingest = std.time.now() - t0
@@ -89,6 +93,8 @@ fn main(path = "datasets/fixtures/transactions-small.parquet", epochs = 20, out 
     let rows = std.table.to_rows(f)
     let t_feat = std.time.now() - t1
     let rows_clean = int(std.iter.len(rows))
+    let flat_features = std.iter.flat_map(std.iter.map(range(0, rows_clean), i => [rows[i].log_amount, rows[i].hour, rows[i].is_risk_country, rows[i].is_crypto, rows[i].is_new_device, rows[i].customer_count, rows[i].customer_amount_mean, rows[i].merchant_count, rows[i].amount_z]), r => r)
+    let features_sha = checksum(flat_features)
 
     let t2 = std.time.now()
     let n_train = (rows_clean * 4) // 5
@@ -108,53 +114,18 @@ fn main(path = "datasets/fixtures/transactions-small.parquet", epochs = 20, out 
     let sxte = std.iter.map(xte, row => std.iter.map(std.iter.enumerate(row), e => (e.1 - mu[e.0]) / sd[e.0]))
     let t_split = std.time.now() - t2
 
-    let xtrain_flat = std.iter.flat_map(sxtr, row => row)
-    let ytrain_flat = std.iter.map(ytr, y => float(y))
-    let xtest_flat = std.iter.flat_map(sxte, row => row)
-    let zeros9 = std.iter.flat_map(std.iter.map(range(0, 4096), i => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), r => r)
-    let half4096 = std.iter.map(range(0, 4096), i => 0.5)
-
-    var w: List[Float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    var bias = 0.0
-    let batch_size = 4096
-    let lr = 0.01
-    let l2 = 0.0001
-    let nb = (n_train + batch_size - 1) // batch_size
+    let xtrain_vec = std.iter.flat_map(sxtr, row => row)
+    let ytrain_vec = std.iter.map(ytr, y => float(y))
+    let xtest_vec = std.iter.flat_map(sxte, row => row)
+    let xtr_t: Tensor[f64, N, 9] = std.tensor.from_vec(xtrain_vec)
+    let ytr_t: Tensor[f64, N] = std.tensor.from_vec(ytrain_vec)
+    let xte_t: Tensor[f64, M, 9] = std.tensor.from_vec(xtest_vec)
     let t3 = std.time.now()
-    for epoch in range(0, epochs):
-        for bi in range(0, nb):
-            let start = bi * batch_size
-            let end = std.math.min(start + batch_size, n_train)
-            let real = end - start
-            let pad = batch_size - real
-            let xfull: List[Float] = xtrain_flat.slice(start * 9, end * 9) + zeros9.slice(0, pad * 9)
-            let yfull: List[Float] = ytrain_flat.slice(start, end) + half4096.slice(0, pad)
-            let X: Tensor[f64, 4096, 9] = std.tensor.from_vec(xfull)
-            let Y: Tensor[f64, 4096] = std.tensor.from_vec(yfull)
-            let W: Tensor[f64, 9] = std.tensor.from_vec(w)
-            let err = std.tensor.sub(std.tensor.sigmoid(std.tensor.matmul(X, W)), Y)
-            let gw: List[Float] = std.iter.map(std.tensor.to_vec(std.tensor.matmul(std.tensor.transpose(X), err)), v => float(v))
-            let gb = float(std.tensor.sum(err))
-            let n = float(real)
-            for j in range(0, 9):
-                w[j] = w[j] - lr * (gw[j] / n + l2 * w[j])
-            bias = bias - lr * (gb / n)
+    let model = std.ml.fit_logistic_sgd(xtr_t, ytr_t, epochs, 0.01, 4096, 0.0001)
     let t_train = std.time.now() - t3
 
     let t4 = std.time.now()
-    var prob: List[Float] = []
-    let n_test = int(std.iter.len(xtest_flat)) // 9
-    let ntb = (n_test + batch_size - 1) // batch_size
-    let Wt: Tensor[f64, 9] = std.tensor.from_vec(w)
-    for bi in range(0, ntb):
-        let start = bi * batch_size
-        let end = std.math.min(start + batch_size, n_test)
-        let real = end - start
-        let pad = batch_size - real
-        let xfull: List[Float] = xtest_flat.slice(start * 9, end * 9) + zeros9.slice(0, pad * 9)
-        let X: Tensor[f64, 4096, 9] = std.tensor.from_vec(xfull)
-        let z = std.tensor.to_vec(std.tensor.matmul(X, Wt))
-        prob = prob + std.iter.map(z.slice(0, real), v => sigmoid(float(v) + bias))
+    let prob = std.tensor.to_vec(std.ml.predict_logistic_sgd(model, xte_t))
     let t_infer = std.time.now() - t4
 
     let t5 = std.time.now()
@@ -188,7 +159,7 @@ fn main(path = "datasets/fixtures/transactions-small.parquet", epochs = 20, out 
     let t_eval = std.time.now() - t5
     let total = std.time.now() - t0
 
-    let json = "{\"language\": \"telvax\", \"mode\": \"core\", \"scales\": {\"rows_read\": " + str(rows_read) + ", \"rows_clean\": " + str(rows_clean) + ", \"rows_train\": " + str(n_train) + ", \"rows_test\": " + str(int(std.iter.len(prob))) + "}, \"times_s\": {\"ingestion\": " + str(t_ingest) + ", \"features\": " + str(t_feat) + ", \"split_scale\": " + str(t_split) + ", \"training\": " + str(t_train) + ", \"inference\": " + str(t_infer) + ", \"evaluation\": " + str(t_eval) + ", \"total\": " + str(total) + "}, \"inference_throughput_tps\": " + str(float(int(std.iter.len(prob))) / t_infer) + ", \"quality\": {\"auc\": " + str(auc) + ", \"f1\": " + str(f1) + ", \"log_loss\": " + str(loss) + "}}"
+    let json = "{\"language\": \"telvax\", \"mode\": \"core\", \"scales\": {\"rows_read\": " + str(rows_read) + ", \"rows_clean\": " + str(rows_clean) + ", \"rows_train\": " + str(n_train) + ", \"rows_test\": " + str(int(std.iter.len(prob))) + "}, \"times_s\": {\"ingestion\": " + str(t_ingest) + ", \"features\": " + str(t_feat) + ", \"split_scale\": " + str(t_split) + ", \"training\": " + str(t_train) + ", \"inference\": " + str(t_infer) + ", \"evaluation\": " + str(t_eval) + ", \"total\": " + str(total) + "}, \"inference_throughput_tps\": " + str(float(int(std.iter.len(prob))) / t_infer) + ", \"checksums\": {\"features\": \"" + features_sha + "\", \"predictions\": \"" + checksum(prob) + "\"}, \"quality\": {\"auc\": " + str(auc) + ", \"f1\": " + str(f1) + ", \"log_loss\": " + str(loss) + "}}"
     if out != "":
         std.fs.write(out, json + "\n").unwrap()
     return json
