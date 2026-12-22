@@ -100,7 +100,8 @@ def generate(out: Path, rows: int, seed: int, chunk_size: int, cfg: dict):
             # Controlled duplicates: copy the previous row's record with the same id.
             # Hash-based so the prefix of a larger scale is byte-identical,
             # independent of chunk size.
-            dup_mask = (((idx * 2654435761 + seed) % 1_000_000) / 1_000_000.0) < cfg["duplicate_rate"]
+            row_ids = np.arange(start, start + n, dtype=np.int64)
+            dup_mask = (((row_ids * 2654435761 + seed) % 1_000_000) / 1_000_000.0) < cfg["duplicate_rate"]
             dup_idx = np.flatnonzero(dup_mask)
             duplicates += len(dup_idx)
             if len(dup_idx) and start > 0:
