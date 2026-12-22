@@ -15,6 +15,7 @@ for scale in $SCALES; do
     case "$lang" in
       python) ;;
       rust) ;;
+      mojo) ;;
       *) echo "SKIP $lang/$scale: implementation not yet added"; continue ;;
     esac
     for i in $(seq 1 "$WARMUP"); do

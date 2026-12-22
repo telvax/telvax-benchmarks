@@ -10,7 +10,7 @@ FROM ${CUDA_IMAGE}
 ARG DEBIAN_FRONTEND=noninteractive
 ARG TELVAX_TAG=v1.1.0-rc.2
 ARG INSTALL_JULIA=1
-ARG INSTALL_MOJO=0
+ARG INSTALL_MOJO=1
 ARG JULIA_VERSION=1.11.5
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -56,9 +56,7 @@ RUN if [ "$INSTALL_JULIA" = "1" ]; then \
 
 # --- Mojo (optional, default off; Modular installer may require a token) ---
 RUN if [ "$INSTALL_MOJO" = "1" ]; then \
-      curl -fsSL https://get.modular.com | sh - \
-      && modular install mojo \
-      && echo 'export PATH="$HOME/.modular/pkg/packages.modular.com_mojo/bin:$PATH"' > /etc/profile.d/mojo.sh; \
+      /opt/venv/bin/pip install mojo==1.3.0; \
     fi
 
 WORKDIR /workspace/benchmark
