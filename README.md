@@ -105,3 +105,15 @@ for the x86-64 host with RTX 5090 / Ryzen 7800X / 32 GB via Docker:
 scripts/generate-data.sh medium
 ./scripts/docker-run.sh scripts/run-all.sh medium large
 ```
+
+### Medium (1M rows, same 2 vCPU / 11 GB server, 2 warm-up + 7 measured, median)
+
+| Language | Total | vs Python | Peak RAM | AUC / F1 / log loss |
+|---|---:|---:|---:|---|
+| Rust | 1.679 s | 1.05x | 315 MB | exact parity |
+| Python | 1.771 s | 1.00x | 948 MB | reference |
+| Mojo | 2.270 s | 0.78x | 724 MB | exact parity |
+| Julia | 17.053 s | 0.10x | 1191 MB | exact parity |
+
+Telvax medium and all `large` (10M) results are reserved for the x86-64 host
+with RTX 5090 / Ryzen 7800X / 32 GB via Docker.
