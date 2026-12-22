@@ -28,6 +28,8 @@ METRICS = [
 
 def get(d, path):
     for k in path.split("."):
+        if not isinstance(d, dict) or k not in d:
+            return None
         d = d[k]
     return d
 
@@ -43,7 +45,9 @@ rows = []
 for (lang, scale), runs in sorted(groups.items()):
     rec = {"language": lang, "scale": scale, "runs": len(runs)}
     for path, label in METRICS:
-        vals = [get(r, path) for r in runs]
+        vals = [v for r in runs if (v := get(r, path)) is not None]
+        if not vals:
+            continue
         rec[label] = {
             "median": statistics.median(vals),
             "min": min(vals),
