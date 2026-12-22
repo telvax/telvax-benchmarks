@@ -8,7 +8,7 @@ ARG CUDA_IMAGE=nvidia/cuda:13.0.0-devel-ubuntu24.04
 FROM ${CUDA_IMAGE}
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG TELVAX_COMMIT=491d87f1008d7e2a7735f41001dab8e78e3cacef
+ARG TELVAX_TAG=v1.1.0-rc.2
 ARG INSTALL_JULIA=1
 ARG INSTALL_MOJO=0
 ARG JULIA_VERSION=1.11.5
@@ -38,7 +38,7 @@ RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain nightly --
 ENV PATH=/root/.cargo/bin:$PATH
 RUN git clone https://github.com/telvax/telvax.git /opt/telvax-src \
     && cd /opt/telvax-src \
-    && git checkout ${TELVAX_COMMIT} \
+    && git checkout ${TELVAX_TAG} \
     && cargo build --locked -p telvax_cli -p telvax_pkg \
     && mkdir -p /opt/telvax/bin \
     && cp target/debug/telvax target/debug/tvpm /opt/telvax/bin/ \
