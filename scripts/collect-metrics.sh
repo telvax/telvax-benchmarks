@@ -61,5 +61,5 @@ with (OUT / "summary.csv").open("w", newline="") as f:
     writer = csv.writer(f)
     writer.writerow(["language", "scale", "runs"] + [l for _, l in METRICS])
     for r in rows:
-        writer.writerow([r["language"], r["scale"], r["runs"]] + [r[l]["median"] for _, l in METRICS])
+        writer.writerow([r["language"], r["scale"], r["runs"]] + [r.get(l, {}).get("median", "") for _, l in METRICS])
 print(f"aggregated {len(rows)} groups into {OUT/'summary.json'} and {OUT/'summary.csv'}")
