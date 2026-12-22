@@ -56,7 +56,7 @@ def chunk(gen, start, n, cfg):
     # Latent fraud score: high amount, risky country, unusual device/hour.
     hour = (transaction_timestamp // 3600) % 24
     logit = (
-        -8.9
+        -9.8
         + 1.1 * np.log1p(amount)
         + 1.2 * np.isin(country_code, list(RISK_COUNTRIES))
         + 0.9 * (device_id > 300_000)
