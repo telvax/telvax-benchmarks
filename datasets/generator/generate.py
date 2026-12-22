@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 SCHEMA = pa.schema([
@@ -55,7 +56,7 @@ def chunk(gen, start, n, cfg):
     # Latent fraud score: high amount, risky country, unusual device/hour.
     hour = (transaction_timestamp // 3600) % 24
     logit = (
-        -6.5
+        -8.9
         + 1.1 * np.log1p(amount)
         + 1.2 * np.isin(country_code, list(RISK_COUNTRIES))
         + 0.9 * (device_id > 300_000)
@@ -64,9 +65,6 @@ def chunk(gen, start, n, cfg):
     )
     prob = 1.0 / (1.0 + np.exp(-logit))
     is_fraud = gen.random(n) < prob
-    # Calibrate to exactly ~1% fraud overall by top-k score within the chunk
-    # only for small sanity; for parity the stored label is the generated one.
-    # (The mean fraud rate is checked in the manifest, not forced per chunk.)
 
     # Controlled nulls.
     amount = amount.astype(object)
@@ -120,7 +118,7 @@ def generate(out: Path, rows: int, seed: int, chunk_size: int, cfg: dict):
             if writer is None:
                 writer = pq.ParquetWriter(out, SCHEMA, compression="zstd")
             writer.write_table(table)
-            fraud += int(pa.compute.sum(table["is_fraud"]).as_py() or 0)
+            fraud += int(pc.sum(table["is_fraud"]).as_py() or 0)
             null_amount += table["amount"].null_count
             null_country += table["country_code"].null_count
             null_device += table["device_id"].null_count
