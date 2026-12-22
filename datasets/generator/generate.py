@@ -47,7 +47,7 @@ def chunk(gen, start, n, cfg):
     country_code = COUNTRIES[country_idx]
     payment_method = PAYMENTS[gen.integers(0, len(PAYMENTS), size=n)]
     # Time increases over 365 days with jitter, sorted by transaction id.
-    base_ts = 1_700_000_000 + (idx * (365 * 86400) // cfg["rows"])
+    base_ts = 1_700_000_000 + (idx * (365 * 86400) // 10_000_000)
     transaction_timestamp = base_ts + gen.integers(0, 3600, size=n, dtype=np.int64)
     # Heavy-tailed amount in dollars.
     amount = np.round(np.exp(gen.normal(3.4, 1.2, size=n)), 2)
