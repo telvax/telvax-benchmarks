@@ -79,3 +79,29 @@ INSTALL_MOJO=1 ./scripts/docker-build.sh
 
 The Telvax commit and Python/Julia versions are pinned in the Dockerfile for
 reproducibility. Results are written to the mounted `results/` directory.
+
+## Results — small (100k rows, 2 vCPU / 11 GB server, 2 warm-up + 7 measured, median)
+
+| Language | Total | vs Python | Peak RAM | AUC | F1 | Log loss |
+|---|---:|---:|---:|---:|---:|---:|
+| Rust | 0.139 s | 1.22x | 42 MB | 0.830499 | 0.008734 | 0.261214 |
+| Python | 0.170 s | 1.00x | 254 MB | 0.830499 | 0.008734 | 0.261214 |
+| Mojo | 0.411 s | 0.41x | 347 MB | 0.830499 | 0.008734 | 0.261214 |
+| Julia | 8.232 s | 0.02x | 682 MB | 0.830499 | 0.008734 | 0.261214 |
+| Telvax 1.1.0-rc.2 | 40.908 s | 0.00x | 336 MB | 0.813009 | 0.000000 | 0.155128 |
+
+Python, Rust, Julia and Mojo have **exact SHA-256 parity** on the feature
+matrix and predictions (small and medium). Telvax v1.1.0-rc.2 matches the
+features and first SGD mini-batch to ~1e-11, but its native `std.tensor.matmul`
+accumulation order differs from BLAS and amplifies over 20 epochs; see
+`docs/parity.md` for the full diagnosis. These are real measurements, not
+projections.
+
+Raw per-run data: `results/raw/`; aggregated: `results/aggregated/summary.{json,csv}`;
+comparison: `scripts/check-parity.py`. Medium (1M) and large (10M) are meant
+for the x86-64 host with RTX 5090 / Ryzen 7800X / 32 GB via Docker:
+
+```sh
+scripts/generate-data.sh medium
+./scripts/docker-run.sh scripts/run-all.sh medium large
+```

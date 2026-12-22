@@ -65,6 +65,10 @@ RUN chmod +x scripts/*.sh
 
 # Prebuild the Rust core so compilation is outside timed runs.
 RUN cd /workspace/benchmark/implementations/rust && cargo build --release --locked
+# Instantiate and precompile Julia dependencies (skipped when INSTALL_JULIA=0).
+RUN if [ "$INSTALL_JULIA" = "1" ]; then \
+      julia --project=/workspace/benchmark/implementations/julia -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'; \
+    fi
 
 ENTRYPOINT ["/workspace/benchmark/scripts/docker-entrypoint.sh"]
 CMD ["bash"]
