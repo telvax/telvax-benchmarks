@@ -18,6 +18,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 SCHEMA = pa.schema([
+    pa.field("row_idx", pa.int64()),
     pa.field("transaction_id", pa.int64()),
     pa.field("customer_id", pa.int64()),
     pa.field("merchant_id", pa.int32()),
@@ -76,6 +77,7 @@ def chunk(gen, start, n, cfg):
     device_id[gen.random(n) < cfg["null_device_rate"]] = None
 
     return {
+        "row_idx": idx,
         "transaction_id": idx,
         "customer_id": customer_id,
         "merchant_id": merchant_id,

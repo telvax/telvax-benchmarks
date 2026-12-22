@@ -5,7 +5,7 @@ Read `transactions-<scale>.parquet` preserving file row order.
 
 ## 2. Cleaning
 1. Drop rows where `amount` is null, `amount <= 0`, or `country_code` is null.
-2. Drop repeated `transaction_id`, keeping the first occurrence in file order.
+2. Drop repeated `transaction_id`, keeping the first occurrence in physical row order (`row_idx`).
 3. Cast `amount` to float64, `transaction_timestamp` and `transaction_id` to int64.
 
 ## 3. Features (fixed order)
