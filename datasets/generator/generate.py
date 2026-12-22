@@ -89,14 +89,14 @@ def chunk(gen, start, n, cfg):
 
 
 def generate(out: Path, rows: int, seed: int, chunk_size: int, cfg: dict):
-    gen = np.random.default_rng(seed)
     out.parent.mkdir(parents=True, exist_ok=True)
     fraud = null_amount = null_country = null_device = duplicates = 0
     writer = None
     try:
         for start in range(0, rows, chunk_size):
             n = min(chunk_size, rows - start)
-            data = chunk(gen, start, n, cfg)
+            chunk_gen = np.random.default_rng(seed ^ ((start // 100_000) * 0x9E3779B9))
+            data = chunk(chunk_gen, start, n, cfg)
             # Controlled duplicates: copy the previous row's record with the same id.
             # Hash-based so the prefix of a larger scale is byte-identical,
             # independent of chunk size.
@@ -146,7 +146,7 @@ def main():
     ap.add_argument("--scale", choices=["small", "medium", "large", "custom"], default="small")
     ap.add_argument("--rows", type=int)
     ap.add_argument("--seed", type=int, default=20261222)
-    ap.add_argument("--chunk-size", type=int, default=500_000)
+    ap.add_argument("--chunk-size", type=int, default=100_000)
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
     cfg = {
