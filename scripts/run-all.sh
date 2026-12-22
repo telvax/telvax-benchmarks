@@ -14,6 +14,7 @@ for scale in $SCALES; do
   for lang in python telvax rust julia mojo; do
     case "$lang" in
       python) ;;
+      telvax) ;;
       rust) ;;
       mojo) ;;
       julia) ;;
