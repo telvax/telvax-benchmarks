@@ -1,12 +1,12 @@
 {
   "rows": 100000,
   "seed": 20261222,
-  "fraud_rows": 1137,
-  "fraud_rate": 0.01137,
+  "fraud_rows": 1123,
+  "fraud_rate": 0.01123,
   "null_amount": 569,
   "null_country": 300,
   "null_device": 187,
-  "duplicate_rows_injected": 87,
-  "parquet_sha256": "cff9a603242382c9d4b023898b0d4423e309a6ecf01fc3fdb5d8b4a7370ad962",
-  "bytes": 2190285
+  "duplicate_rows_injected": 101,
+  "parquet_sha256": "e304add248af2d62acd8ce66cf6b62cf9717c690c408a4d3c87e18e0f7f6f4e9",
+  "bytes": 2157465
 }

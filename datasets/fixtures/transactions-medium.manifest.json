@@ -1,0 +1,12 @@
+{
+  "rows": 1000000,
+  "seed": 20261222,
+  "fraud_rows": 10755,
+  "fraud_rate": 0.010755,
+  "null_amount": 5174,
+  "null_country": 3023,
+  "null_device": 1917,
+  "duplicate_rows_injected": 1000,
+  "parquet_sha256": "34040b85d932268cf7055a2b32308dd99c5986ee3150d72fdb2753ff544fc099",
+  "bytes": 21605059
+}

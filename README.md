@@ -33,3 +33,49 @@ scripts/generate-data.sh large    # 10M rows
 
 Each Parquet file has a `.manifest.json` with row count, fraud rate, null
 counts, injected duplicates and SHA-256.
+
+## Docker / bare x86-64 GPU machine
+
+The `Dockerfile` builds a self-contained image with CUDA 13, Python (Polars,
+NumPy, scikit-learn, PyTorch cu130), Rust nightly + the pinned Telvax CLI,
+and optionally Julia and Mojo.
+
+### Bare machine prerequisites (Ubuntu 24.04)
+
+Install the NVIDIA driver recommended for the RTX 5090 (CUDA 13 needs driver
+>= 580), then Docker and the NVIDIA Container Toolkit:
+
+```sh
+sudo apt-get update && sudo apt-get install -y docker.io
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.repo \
+  | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl restart docker
+```
+
+### Build and run
+
+```sh
+git clone https://github.com/telvax/telvax-benchmarks.git
+cd telvax-benchmarks
+./scripts/docker-build.sh
+./scripts/docker-run.sh scripts/check-env.sh
+./scripts/docker-run.sh scripts/generate-data.sh large
+./scripts/docker-run.sh scripts/run-all.sh
+```
+
+If the host driver is older than CUDA 13:
+
+```sh
+CUDA_IMAGE=nvidia/cuda:12.8.0-devel-ubuntu24.04 ./scripts/docker-build.sh
+```
+
+To include Mojo (Modular installer may require a token):
+
+```sh
+INSTALL_MOJO=1 ./scripts/docker-build.sh
+```
+
+The Telvax commit and Python/Julia versions are pinned in the Dockerfile for
+reproducibility. Results are written to the mounted `results/` directory.
