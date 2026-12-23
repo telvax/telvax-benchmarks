@@ -758,7 +758,8 @@ def main() raises:
     var resource = Python.import_module("resource")
     var sys = Python.import_module("sys")
     var pyarrow = Python.import_module("pyarrow")
-    var peak_mb = Float64(py=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) / 1024.0
+        var scale = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
+    var peak_mb = Float64(py=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) / scale
 
     var json = Python.import_module("json")
     var py_out: PythonObject = {

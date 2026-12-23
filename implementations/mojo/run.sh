@@ -24,6 +24,10 @@ py_has_pyarrow() {
   "$py" -c "import pyarrow, numpy" >/dev/null 2>&1
 }
 
+if [ -n "${MOJO_PYTHONPATH:-}" ]; then
+  export PYTHONPATH="${MOJO_PYTHONPATH}${PYTHONPATH:+:$PYTHONPATH}"
+fi
+
 if ! py_has_pyarrow "$(command -v python3 || true)"; then
   for py in "${MOJO%/bin/mojo}/bin/python3" \
             "${VIRTUAL_ENV:-/nonexistent}/bin/python3" \
@@ -36,4 +40,12 @@ if ! py_has_pyarrow "$(command -v python3 || true)"; then
   done
 fi
 
+if [ "$(uname -s)" = "Darwin" ]; then
+  BIN="$ROOT/implementations/mojo/.build/pipeline"
+  mkdir -p "$(dirname "$BIN")"
+  if [ ! -x "$BIN" ] || [ "$SCRIPT" -nt "$BIN" ]; then
+    "$MOJO" build "$SCRIPT" -o "$BIN" -debug-level=line-tables
+  fi
+  exec "$BIN" "$@"
+fi
 exec "$MOJO" run "$SCRIPT" "$@"
