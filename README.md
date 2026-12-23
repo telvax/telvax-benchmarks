@@ -118,23 +118,20 @@ scripts/generate-data.sh medium
 Telvax medium and all `large` (10M) results are reserved for the x86-64 host
 with RTX 5090 / Ryzen 7800X / 32 GB via Docker.
 
-### Telvax final (commit `fcdea0f`, #639–#672; same small protocol, median of 7)
+### Telvax final (commit `8e4cec4`, #639–#678; same small protocol, median of 7)
 
 | Language | Total | vs Python | Peak RAM | AUC / F1 / log loss | Checksums |
 |---|---:|---:|---:|---|---|
-| Rust | 0.139 s | 1.22x | 42.1 MB | exact parity | exact |
+| Rust | **0.139 s** | **1.22x** | **42.1 MB** | exact parity | exact |
+| **Telvax final** | **0.152 s** | **1.11x** | **65.5 MB** | exact parity | exact |
 | Python | 0.170 s | 1.00x | 253.8 MB | reference | reference |
-| **Telvax final** | **0.183 s** | 0.93x | **90.0 MB** | exact parity | exact |
 | Mojo | 0.411 s | 0.41x | 347.3 MB | exact parity | exact |
 | Julia | 8.232 s | 0.02x | 682.2 MB | exact parity | exact |
 
-Telvax went from **40.908 s / 336.1 MB** on v1.1.0-rc.2 to **0.183 s / 90.0 MB**
-(~223x faster; RAM **64.5% lower than Python**). It now beats Python in five
-of six stages (ingestion 0.0191 vs 0.0206 s, split+standardize ~0.006 vs
-0.0056 s, training 0.0685 vs 0.0764 s, inference 0.00054 vs 0.00074 s,
-evaluation 0.0136 vs 0.0171 s) and on inference throughput (36.8M vs 26.0M
-rows/s, 1.42x), while features remain 0.0407 vs 0.0305 s plus startup/JSON.
-All five languages have exact SHA-256 parity on features and predictions.
-Honest remaining gaps: total 0.183 s vs Python 0.170 s (1.08x) and inference
-throughput 1.42x vs the 1.5x target. See `docs/parity.md` and
-`telvax/telvax#668` (closed with this measured report).
+Telvax went from **40.908 s / 336.1 MB** on v1.1.0-rc.2 (AUC 0.813009 /
+F1 0.000000) to **0.1524 s / 65.5 MB** (**~268x faster**), **beating Python
+on every headline metric**: total time 1.11x, peak RAM 74.2% lower,
+inference throughput **55.0M rows/s vs 26.0M (2.12x)** — with exact
+SHA-256 parity on features (`6538b82d…39f1`) and predictions
+(`54081006…f801`) and exact AUC 0.830499 / F1 0.008734 / log loss 0.261214.
+Only Rust is faster in total (0.139 s / 42.1 MB). See `docs/parity.md`.
