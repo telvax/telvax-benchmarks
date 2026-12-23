@@ -12,7 +12,9 @@ cmd = sys.argv[3:]
 p = subprocess.run(cmd)
 if p.returncode != 0:
     sys.exit(p.returncode)
-rss_mb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024.0
+# Linux reports ru_maxrss in KiB; macOS reports it in bytes.
+scale = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
+rss_mb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / scale
 if out.exists():
     d = json.loads(out.read_text())
     d["peak_rss_mb"] = max(float(d.get("peak_rss_mb", 0.0)), rss_mb)
