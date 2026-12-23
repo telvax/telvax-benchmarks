@@ -1,4 +1,4 @@
-# Telvax implementation of the fraud detection pipeline contract (docs/spec.md).
+# Telvax light-syntax implementation of the fraud detection pipeline (docs/spec.md).
 
 type TxRow:
     row_idx: Int
@@ -28,34 +28,34 @@ type Pair:
     p: Float
     y: Int
 
-fn flag(b: Bool) -> Float:
+fn flag(b):
     if b:
         return 1.0
     return 0.0
 
-fn to_int(b: Bool) -> Int:
+fn to_int(b) -> Int:
     if b:
         return 1
     return 0
 
-fn safe_std(s: Float) -> Float:
+fn safe_std(s):
     if s == 0.0:
         return 1.0
     return s
 
-fn sigmoid(z: Float) -> Float:
+fn sigmoid(z):
     if z >= 0.0:
-        return 1.0 / (1.0 + std.math.exp(-z))
-    let e = std.math.exp(z)
+        return 1.0 / (1.0 + math.exp(-z))
+    let e = math.exp(z)
     return e / (1.0 + e)
 
-fn dot(a: List[Float], b: List[Float]) -> Float:
+fn dot(a: List[Float], b: List[Float]):
     var s = 0.0
     for i in range(0, 9):
         s = s + a[i] * b[i]
     return s
 
-fn checksum(values: List[Float]) -> Text:
+fn checksum(values: List[Float]):
     let rounded = std.iter.map(values, x => std.math.round_to(x, 9))
     return std.encoding.hex(std.crypto.sha256(std.bytes.from_floats(rounded)))
 
@@ -81,29 +81,29 @@ fn auc_of(pairs: List[Pair]) -> Float:
         i = j
     return (rank_sum - float(pos * (pos + 1)) / 2.0) / float(pos * neg)
 
-fn main(path = "datasets/fixtures/transactions-small.parquet", epochs: Int = 20, out = "") -> Text:
-    let t0 = std.time.now()
-    let t: Table[TxRow] = std.table.read_parquet(path)
-    let t_ingest = std.time.now() - t0
-    let rows_read = int(std.table.len(t))
+fn main(path = "datasets/fixtures/transactions-small.parquet", epochs: Int = 20, out: Text = "") -> Text:
+    let t0 = time.now()
+    let t: Table[TxRow] = table.read_parquet(path)
+    let t_ingest = time.now() - t0
+    let rows_read = int(table.len(t))
 
-    let t1 = std.time.now()
+    let t1 = time.now()
     let query = "WITH cleaned AS (SELECT * FROM t WHERE amount IS NOT NULL AND amount > 0 AND country_code IS NOT NULL), ranked AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY row_idx) AS rn FROM cleaned), dedup AS (SELECT * FROM ranked WHERE rn = 1), stats AS (SELECT AVG(amount) AS mean_amount, STDDEV_POP(amount) AS std_amount FROM dedup), cust AS (SELECT customer_id, COUNT(*)::DOUBLE AS customer_count, AVG(amount) AS customer_amount_mean FROM dedup GROUP BY customer_id), merch AS (SELECT merchant_id, COUNT(*)::DOUBLE AS merchant_count FROM dedup GROUP BY merchant_id) SELECT LN(d.amount + 1.0) AS log_amount, CAST(FLOOR(d.transaction_timestamp / 3600.0) AS BIGINT) % 24 AS hour, CASE WHEN d.country_code IN ('NG','RU') THEN 1.0 ELSE 0.0 END AS is_risk_country, CASE WHEN d.payment_method = 'crypto' THEN 1.0 ELSE 0.0 END AS is_crypto, CASE WHEN d.device_id IS NOT NULL AND d.device_id > 300000 THEN 1.0 ELSE 0.0 END AS is_new_device, c.customer_count, c.customer_amount_mean, m.merchant_count, (d.amount - s.mean_amount) / s.std_amount AS amount_z, d.is_fraud FROM dedup d CROSS JOIN stats s LEFT JOIN cust c ON d.customer_id = c.customer_id LEFT JOIN merch m ON d.merchant_id = m.merchant_id ORDER BY d.row_idx"
-    let f: Table[FeatureRow] = std.table.sql(t, query)
-    let rows = std.table.to_rows(f)
-    let t_feat = std.time.now() - t1
+    let f: Table[FeatureRow] = table.sql(t, query)
+    let rows = table.to_rows(f)
+    let t_feat = time.now() - t1
     let rows_clean = int(std.iter.len(rows))
     let flat_features = std.iter.flat_map(std.iter.map(range(0, rows_clean), i => [rows[i].log_amount, rows[i].hour, rows[i].is_risk_country, rows[i].is_crypto, rows[i].is_new_device, rows[i].customer_count, rows[i].customer_amount_mean, rows[i].merchant_count, rows[i].amount_z]), r => r)
     let features_sha = checksum(flat_features)
 
-    let t2 = std.time.now()
+    let t2 = time.now()
     let n_train = (rows_clean * 4) // 5
     let xtr = std.iter.map(range(0, n_train), i => [rows[i].log_amount, rows[i].hour, rows[i].is_risk_country, rows[i].is_crypto, rows[i].is_new_device, rows[i].customer_count, rows[i].customer_amount_mean, rows[i].merchant_count, rows[i].amount_z])
     let ytr = std.iter.map(range(0, n_train), i => to_int(rows[i].is_fraud))
     let xte = std.iter.map(range(n_train, rows_clean), i => [rows[i].log_amount, rows[i].hour, rows[i].is_risk_country, rows[i].is_crypto, rows[i].is_new_device, rows[i].customer_count, rows[i].customer_amount_mean, rows[i].merchant_count, rows[i].amount_z])
     let yte = std.iter.map(range(n_train, rows_clean), i => to_int(rows[i].is_fraud))
-    var mu: List[Float] = []
-    var sd: List[Float] = []
+    var mu = []
+    var sd = []
     for j in range(0, 9):
         let col = std.iter.map(xtr, row => row[j])
         let m = std.iter.sum(col) / float(n_train)
@@ -112,23 +112,23 @@ fn main(path = "datasets/fixtures/transactions-small.parquet", epochs: Int = 20,
         sd = sd + [safe_std(std.math.sqrt(v))]
     let sxtr = std.iter.map(xtr, row => std.iter.map(std.iter.enumerate(row), e => (e.1 - mu[e.0]) / sd[e.0]))
     let sxte = std.iter.map(xte, row => std.iter.map(std.iter.enumerate(row), e => (e.1 - mu[e.0]) / sd[e.0]))
-    let t_split = std.time.now() - t2
+    let t_split = time.now() - t2
 
     let xtrain_vec = std.iter.flat_map(sxtr, row => row)
     let ytrain_vec = std.iter.map(ytr, y => float(y))
     let xtest_vec = std.iter.flat_map(sxte, row => row)
-    let xtr_t: Tensor[f64, N, 9] = std.tensor.from_vec(xtrain_vec)
-    let ytr_t: Tensor[f64, N] = std.tensor.from_vec(ytrain_vec)
-    let xte_t: Tensor[f64, M, 9] = std.tensor.from_vec(xtest_vec)
-    let t3 = std.time.now()
-    let model = std.ml.fit_logistic_sgd(xtr_t, ytr_t, epochs, 0.01, 4096, 0.0001)
-    let t_train = std.time.now() - t3
+    let xtr_t: Tensor[f64, N, 9] = tensor.from_vec(xtrain_vec)
+    let ytr_t: Tensor[f64, N] = tensor.from_vec(ytrain_vec)
+    let xte_t: Tensor[f64, M, 9] = tensor.from_vec(xtest_vec)
+    let t3 = time.now()
+    let model = ml.fit_logistic_sgd(xtr_t, ytr_t, epochs, 0.01, 4096, 0.0001)
+    let t_train = time.now() - t3
 
-    let t4 = std.time.now()
-    let prob = std.tensor.to_vec(std.ml.predict_logistic_sgd(model, xte_t))
-    let t_infer = std.time.now() - t4
+    let t4 = time.now()
+    let prob = tensor.to_vec(ml.predict_logistic_sgd(model, xte_t))
+    let t_infer = time.now() - t4
 
-    let t5 = std.time.now()
+    let t5 = time.now()
     let pairs = std.iter.map(std.iter.enumerate(prob), e => Pair(p: e.1, y: yte[e.0]))
     let auc = auc_of(pairs)
     var tp = 0
@@ -156,10 +156,10 @@ fn main(path = "datasets/fixtures/transactions-small.parquet", epochs: Int = 20,
         else:
             loss = loss - std.math.ln(1.0 - p)
     loss = loss / float(int(std.iter.len(prob)))
-    let t_eval = std.time.now() - t5
-    let total = std.time.now() - t0
+    let t_eval = time.now() - t5
+    let total = time.now() - t0
 
     let json = "{\"language\": \"telvax\", \"mode\": \"core\", \"scales\": {\"rows_read\": " + str(rows_read) + ", \"rows_clean\": " + str(rows_clean) + ", \"rows_train\": " + str(n_train) + ", \"rows_test\": " + str(int(std.iter.len(prob))) + "}, \"times_s\": {\"ingestion\": " + str(t_ingest) + ", \"features\": " + str(t_feat) + ", \"split_scale\": " + str(t_split) + ", \"training\": " + str(t_train) + ", \"inference\": " + str(t_infer) + ", \"evaluation\": " + str(t_eval) + ", \"total\": " + str(total) + "}, \"inference_throughput_tps\": " + str(float(int(std.iter.len(prob))) / t_infer) + ", \"checksums\": {\"features\": \"" + features_sha + "\", \"predictions\": \"" + checksum(prob) + "\"}, \"quality\": {\"auc\": " + str(auc) + ", \"f1\": " + str(f1) + ", \"log_loss\": " + str(loss) + "}}"
     if out != "":
-        std.fs.write(out, json + "\n").unwrap()
+        fs.write(out, json + "\n").unwrap()
     return json
