@@ -118,20 +118,19 @@ scripts/generate-data.sh medium
 Telvax medium and all `large` (10M) results are reserved for the x86-64 host
 with RTX 5090 / Ryzen 7800X / 32 GB via Docker.
 
-### Telvax final (commit `8e4cec4`, #639–#678; same small protocol, median of 7)
+### Telvax final (commit `9657cf4`, #639–#679; zero-annotation light syntax, median of 7)
 
 | Language | Total | vs Python | Peak RAM | AUC / F1 / log loss | Checksums |
 |---|---:|---:|---:|---|---|
 | Rust | **0.139 s** | **1.22x** | **42.1 MB** | exact parity | exact |
-| **Telvax final** | **0.152 s** | **1.11x** | **65.5 MB** | exact parity | exact |
+| **Telvax final** | **0.152 s** | **1.12x** | **66.0 MB** | exact parity | exact |
 | Python | 0.170 s | 1.00x | 253.8 MB | reference | reference |
 | Mojo | 0.411 s | 0.41x | 347.3 MB | exact parity | exact |
 | Julia | 8.232 s | 0.02x | 682.2 MB | exact parity | exact |
 
-Telvax went from **40.908 s / 336.1 MB** on v1.1.0-rc.2 (AUC 0.813009 /
-F1 0.000000) to **0.1524 s / 65.5 MB** (**~268x faster**), **beating Python
+Telvax went from **40.908 s / 336.1 MB** on v1.1.0-rc.2 (AUC 0.813009 / F1 0.000000) to **0.1522 s / 66.0 MB** (**~268x faster**), **beating Python
 on every headline metric**: total time 1.11x, peak RAM 74.2% lower,
-inference throughput **55.0M rows/s vs 26.0M (2.12x)** — with exact
+inference throughput **54.6M rows/s vs 26.0M (2.10x)** — with exact
 SHA-256 parity on features (`6538b82d…39f1`) and predictions
 (`54081006…f801`) and exact AUC 0.830499 / F1 0.008734 / log loss 0.261214.
 Only Rust is faster in total (0.139 s / 42.1 MB). See `docs/parity.md`.
