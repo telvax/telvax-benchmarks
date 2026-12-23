@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import resource
+import sys
 import time
 from pathlib import Path
 
@@ -115,7 +116,8 @@ def main():
     t_eval = time.perf_counter() - t
 
     total = time.perf_counter() - t0
-    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    scale = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
+    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / scale
     out = {
         "language": "python",
         "mode": "core",
