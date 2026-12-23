@@ -54,7 +54,7 @@ RUN if [ "$INSTALL_JULIA" = "1" ]; then \
       && /opt/julia/bin/julia --version; \
     fi
 
-# --- Mojo (optional, default off; Modular installer may require a token) ---
+# --- Mojo (optional, default on; installed via pip, no Modular token needed) ---
 RUN if [ "$INSTALL_MOJO" = "1" ]; then \
       /opt/venv/bin/pip install mojo==1.3.0; \
     fi
