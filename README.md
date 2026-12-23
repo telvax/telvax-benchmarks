@@ -118,13 +118,19 @@ scripts/generate-data.sh medium
 Telvax medium and all `large` (10M) results are reserved for the x86-64 host
 with RTX 5090 / Ryzen 7800X / 32 GB via Docker.
 
-### Telvax after #639–#646 (same small protocol, median of 7)
+### Telvax final (commit `569f664`, #639–#663; same small protocol, median of 7)
 
-| Language | Total | Peak RAM | AUC / F1 / log loss | Checksums |
-|---|---:|---:|---|---|
-| Telvax updated | 24.080 s | 303.6 MB | exact Python parity | exact (features + predictions) |
+| Language | Total | vs Python | Peak RAM | AUC / F1 / log loss | Checksums |
+|---|---:|---:|---:|---|---|
+| Rust | 0.139 s | 1.22x | 42.1 MB | exact parity | exact |
+| Python | 0.170 s | 1.00x | 253.8 MB | reference | reference |
+| Mojo | 0.411 s | 0.41x | 347.3 MB | exact parity | exact |
+| Telvax final | **0.523 s** | 0.32x | **123.7 MB** | exact parity | exact |
+| Julia | 8.232 s | 0.02x | 682.2 MB | exact parity | exact |
 
-Breakdown: features 0.67 s (was 9.02 s), training 0.85 s (was 14.07 s),
-inference 0.008 s (was 0.355 s). Split+standardize remains ~16 s and RAM
-303.6 MB; the remaining goals (<= Python total, RAM <= 178 MB) are tracked in
-`telvax/telvax#638` and RFC 0047 §4. See `docs/parity.md`.
+Telvax went from **40.908 s / 336.1 MB** on v1.1.0-rc.2 to **0.523 s / 123.7 MB**
+(~78x faster; RAM **51.3% lower than Python**, meeting the −30% goal). All five
+languages have exact SHA-256 parity on features and predictions. Remaining gaps
+vs the proposed goals: total time 0.523 s vs Python 0.170 s and inference
+throughput 32.9M rows/s vs 25.9M (1.27x vs the 1.5x target). See
+`docs/parity.md` and `telvax/telvax#638` (closed with this measured report).
