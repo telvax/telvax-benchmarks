@@ -104,7 +104,7 @@ jobs:
           fi
           "$CARGO_TARGET_DIR/debug/telvax" --version
 
-      - name: Prepare benchmark fixtures
+      - name: Restore Python env and fixtures
         if: steps.toolchains.outputs.ready == 'true'
         shell: bash
         env:
@@ -112,16 +112,19 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/node22/bin:$PATH"
-          CACHE="$HOME/telvax-bench-cache/fixtures"
-          mkdir -p "$CACHE" datasets/fixtures
+          CACHE="$HOME/telvax-bench-cache"
+          ln -sfn "$CACHE/bench-venv" .venv
+          "$CACHE/bench-venv/bin/python" -c "import numpy, pyarrow, polars, sklearn; print('Python env OK')"
+          FIXTURES="$CACHE/fixtures"
+          mkdir -p "$FIXTURES" datasets/fixtures
           for scale in $SCALES; do
             for suffix in ".parquet" ".manifest.json"; do
               name="transactions-$scale$suffix"
-              if [ -f "$CACHE/$name" ]; then
-                cp "$CACHE/$name" "datasets/fixtures/$name"
+              if [ -f "$FIXTURES/$name" ]; then
+                cp "$FIXTURES/$name" "datasets/fixtures/$name"
               else
                 scripts/generate-data.sh "$scale"
-                cp "datasets/fixtures/$name" "$CACHE/$name"
+                cp "datasets/fixtures/$name" "$FIXTURES/$name"
               fi
             done
           done
