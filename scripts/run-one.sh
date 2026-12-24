@@ -4,8 +4,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LANGUAGE="${1:?usage: run-one.sh <language> <scale>}"
 SCALE="${2:?usage: run-one.sh <language> <scale>}"
 PARQUET="$ROOT/datasets/fixtures/transactions-$SCALE.parquet"
-OUT="$ROOT/results/raw/$LANGUAGE-$SCALE.json"
-mkdir -p "$ROOT/results/raw"
+OUT_DIR="${RAW_DIR:-$ROOT/results/raw}"
+OUT="$OUT_DIR/$LANGUAGE-$SCALE.json"
+mkdir -p "$OUT_DIR"
 if [ ! -f "$PARQUET" ]; then
   echo "missing $PARQUET; run scripts/generate-data.sh $SCALE" >&2
   exit 2

@@ -1,0 +1,154 @@
+name: ARM64 benchmark
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      scales:
+        description: 'Dataset scales to measure'
+        required: true
+        default: 'small medium'
+        type: choice
+        options:
+          - 'small'
+          - 'small medium'
+          - 'small medium large'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arm64-benchmark
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: [self-hosted, linux, arm64, telvax-bench]
+    timeout-minutes: 180
+    steps:
+      - name: Check runner toolchains
+        id: toolchains
+        shell: bash
+        run: |
+          export PATH="$HOME/.cargo/bin:$HOME/.local/node22/bin:$HOME/.local/julia/bin:$HOME/mojo-venv/bin:$PATH"
+          missing=()
+          command -v cargo >/dev/null 2>&1 || missing+=("rust")
+          command -v rustc >/dev/null 2>&1 || missing+=("rust")
+          command -v julia >/dev/null 2>&1 || missing+=("julia")
+          command -v mojo >/dev/null 2>&1 || missing+=("mojo")
+          command -v python3 >/dev/null 2>&1 || missing+=("python3")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "No-op: required toolchains missing on this runner: ${missing[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Toolchains OK: $(rustc --version), $(julia --version), $(mojo --version)"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout benchmark repo
+        if: steps.toolchains.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          clean: true
+          fetch-depth: 1
+
+      - name: Read pinned Telvax ref
+        id: telvax_ref
+        if: steps.toolchains.outputs.ready == 'true'
+        shell: bash
+        run: |
+          REF="$(sed -n 's/^ARG TELVAX_TAG=\(.*\)$/\1/p' Dockerfile | head -n1)"
+          if [ -z "$REF" ]; then
+            REF="${{ github.event.release.tag_name }}"
+          fi
+          if [ -z "$REF" ]; then
+            echo "No TELVAX_TAG in Dockerfile and no release tag" >&2
+            exit 1
+          fi
+          echo "Pinned Telvax ref: $REF (release tag: ${{ github.event.release.tag_name }})"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout and build pinned Telvax CLI
+        if: steps.toolchains.outputs.ready == 'true'
+        shell: bash
+        env:
+          TELVAX_REF: ${{ steps.telvax_ref.outputs.ref }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          CACHE="$HOME/telvax-bench-cache"
+          mkdir -p "$CACHE"
+          if [ ! -d "$CACHE/telvax-src-pinned/.git" ]; then
+            git clone --filter=blob:none https://github.com/telvax/telvax.git "$CACHE/telvax-src-pinned"
+          fi
+          git -C "$CACHE/telvax-src-pinned" fetch --force --tags origin
+          TELVAX_COMMIT="$(git -C "$CACHE/telvax-src-pinned" rev-parse "${TELVAX_REF}^{commit}")"
+          git -C "$CACHE/telvax-src-pinned" checkout --force "$TELVAX_COMMIT"
+          echo "Telvax $TELVAX_REF -> $TELVAX_COMMIT"
+          echo "TELVAX_COMMIT=$TELVAX_COMMIT" >> "$GITHUB_ENV"
+
+          export CARGO_TARGET_DIR="$CACHE/cargo-target"
+          export CARGO_INCREMENTAL=0
+          export CARGO_BUILD_JOBS=4
+          echo "CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >> "$GITHUB_ENV"
+          echo "TELVAX_BIN=$CARGO_TARGET_DIR/debug/telvax" >> "$GITHUB_ENV"
+          if [ -x "$CARGO_TARGET_DIR/debug/telvax" ] && \
+             [ "$(cat "$CACHE/telvax-commit" 2>/dev/null || true)" = "$TELVAX_COMMIT" ]; then
+            echo "Reusing cached Telvax CLI for $TELVAX_COMMIT"
+          else
+            cargo build --locked -p telvax_cli -p telvax_pkg
+            echo "$TELVAX_COMMIT" > "$CACHE/telvax-commit"
+          fi
+          "$CARGO_TARGET_DIR/debug/telvax" --version
+
+      - name: Prepare benchmark fixtures
+        if: steps.toolchains.outputs.ready == 'true'
+        shell: bash
+        env:
+          SCALES: ${{ github.event.inputs.scales || 'small medium' }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/node22/bin:$PATH"
+          CACHE="$HOME/telvax-bench-cache/fixtures"
+          mkdir -p "$CACHE" datasets/fixtures
+          for scale in $SCALES; do
+            for suffix in ".parquet" ".manifest.json"; do
+              name="transactions-$scale$suffix"
+              if [ -f "$CACHE/$name" ]; then
+                cp "$CACHE/$name" "datasets/fixtures/$name"
+              else
+                scripts/generate-data.sh "$scale"
+                cp "datasets/fixtures/$name" "$CACHE/$name"
+              fi
+            done
+          done
+          ls -lh datasets/fixtures/
+
+      - name: Run ARM64 benchmark protocol
+        if: steps.toolchains.outputs.ready == 'true'
+        shell: bash
+        env:
+          SCALES: ${{ github.event.inputs.scales || 'small medium' }}
+        run: |
+          bash scripts/run-arm64.sh $SCALES
+
+      - name: Commit ARM64 results
+        if: steps.toolchains.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "telvax-bench-bot"
+          git config user.email "bench@telvax.dev"
+          git add results/aggregated/summary-arm64.json \
+                  results/aggregated/summary-arm64.csv \
+                  results/aggregated/arm64-meta.json
+          if git diff --cached --quiet; then
+            echo "ARM64 results unchanged; nothing to commit."
+            exit 0
+          fi
+          git commit -m "bench: refresh ARM64 results (Telvax ${TELVAX_COMMIT:0:7})"
+          git push origin HEAD:main

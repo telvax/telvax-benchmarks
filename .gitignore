@@ -1,7 +1,11 @@
 .venv/
 datasets/fixtures/*.parquet
 results/raw/
-results/aggregated/
+results/raw-arm64/
+results/aggregated/*
+!results/aggregated/summary-arm64.json
+!results/aggregated/summary-arm64.csv
+!results/aggregated/arm64-meta.json
 results/charts/
 __pycache__/
 target/

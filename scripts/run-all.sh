@@ -4,7 +4,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCALES="${*:-small medium large}"
 WARMUP=2
 MEASURED=7
-mkdir -p "$ROOT/results/raw" "$ROOT/results/aggregated"
+RAW_DIR="${RAW_DIR:-$ROOT/results/raw}"
+mkdir -p "$RAW_DIR" "$ROOT/results/aggregated"
 for scale in $SCALES; do
   parquet="$ROOT/datasets/fixtures/transactions-$scale.parquet"
   if [ ! -f "$parquet" ]; then
@@ -22,11 +23,11 @@ for scale in $SCALES; do
     esac
     for i in $(seq 1 "$WARMUP"); do
       "$ROOT/scripts/run-one.sh" "$lang" "$scale" >/dev/null
-      cp "$ROOT/results/raw/$lang-$scale.json" "$ROOT/results/raw/$lang-$scale-warmup$i.json"
+      cp "$RAW_DIR/$lang-$scale.json" "$RAW_DIR/$lang-$scale-warmup$i.json"
     done
     for i in $(seq 1 "$MEASURED"); do
       "$ROOT/scripts/run-one.sh" "$lang" "$scale" >/dev/null
-      cp "$ROOT/results/raw/$lang-$scale.json" "$ROOT/results/raw/$lang-$scale-run$i.json"
+      cp "$RAW_DIR/$lang-$scale.json" "$RAW_DIR/$lang-$scale-run$i.json"
     done
   done
 done

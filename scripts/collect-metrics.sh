@@ -2,14 +2,21 @@
 """Aggregate per-run benchmark JSON files into median/min/max summary."""
 import csv
 import json
+import os
 import statistics
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW = ROOT / "results" / "raw"
+RAW = Path(os.environ.get("RAW_DIR", ROOT / "results" / "raw"))
+if not RAW.is_absolute():
+    RAW = ROOT / RAW
 OUT = ROOT / "results" / "aggregated"
 OUT.mkdir(parents=True, exist_ok=True)
+SUMMARY = Path(os.environ.get("SUMMARY_FILE", OUT / "summary.json"))
+if not SUMMARY.is_absolute():
+    SUMMARY = ROOT / SUMMARY
+CSV = OUT / (SUMMARY.stem + ".csv")
 
 METRICS = [
     ("times_s.total", "total_s"),
@@ -56,10 +63,10 @@ for (lang, scale), runs in sorted(groups.items()):
     rec["checksums"] = runs[0].get("checksums", {})
     rows.append(rec)
 
-(OUT / "summary.json").write_text(json.dumps(rows, indent=2) + "\n")
-with (OUT / "summary.csv").open("w", newline="") as f:
+SUMMARY.write_text(json.dumps(rows, indent=2) + "\n")
+with CSV.open("w", newline="") as f:
     writer = csv.writer(f)
     writer.writerow(["language", "scale", "runs"] + [l for _, l in METRICS])
     for r in rows:
         writer.writerow([r["language"], r["scale"], r["runs"]] + [r.get(l, {}).get("median", "") for _, l in METRICS])
-print(f"aggregated {len(rows)} groups into {OUT/'summary.json'} and {OUT/'summary.csv'}")
+print(f"aggregated {len(rows)} groups into {SUMMARY} and {CSV}")

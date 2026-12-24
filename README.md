@@ -34,6 +34,33 @@ scripts/generate-data.sh large    # 10M rows
 Each Parquet file has a `.manifest.json` with row count, fraud rate, null
 counts, injected duplicates and SHA-256.
 
+## Automatic runs
+
+A GitHub Actions self-hosted ARM64 runner (`telvax-bench-arm64`, labels
+`self-hosted,linux,arm64,telvax-bench`) runs on the Ubuntu ARM64 server as a
+systemd service (`.github/workflows/benchmark.yml`). It executes the official
+protocol — 2 warm-up + 7 measured runs, median of 7, all five languages — on
+`release: published`, weekly on Monday 06:17 UTC, and via `workflow_dispatch`.
+The workflow checks out the `TELVAX_TAG` pinned in `Dockerfile`, reuses the
+server's cargo target and fixture caches, and checks parity against Python on
+every run.
+
+ARM64 results land in `results/aggregated/summary-arm64.json`,
+`results/aggregated/summary-arm64.csv` and `results/aggregated/arm64-meta.json`,
+with per-run files in `results/raw-arm64/`. They are kept separate from the
+x86-64/RTX 5090 table (`results/aggregated/summary.json` and `results/raw/`),
+which the runner never modifies. Results are committed to `main` only when they
+change.
+
+To re-run manually on the server:
+
+```sh
+cd /home/ubuntu/telvax-benchmarks
+./scripts/run-arm64.sh small medium
+```
+
+or dispatch the workflow with `gh workflow run benchmark.yml -f scales='small medium'`.
+
 ## Docker / bare x86-64 GPU machine
 
 The `Dockerfile` builds a self-contained image with CUDA 13, Python (Polars,
