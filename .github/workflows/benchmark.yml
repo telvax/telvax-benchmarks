@@ -94,7 +94,6 @@ jobs:
           export CARGO_TARGET_DIR="$CACHE/cargo-target"
           export CARGO_INCREMENTAL=0
           export CARGO_BUILD_JOBS=4
-          echo "CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >> "$GITHUB_ENV"
           echo "TELVAX_BIN=$CARGO_TARGET_DIR/debug/telvax" >> "$GITHUB_ENV"
           if [ -x "$CARGO_TARGET_DIR/debug/telvax" ] && \
              [ "$(cat "$CACHE/telvax-commit" 2>/dev/null || true)" = "$TELVAX_COMMIT" ]; then
@@ -134,6 +133,7 @@ jobs:
         env:
           SCALES: ${{ github.event.inputs.scales || 'small medium' }}
         run: |
+          export CARGO_TARGET_DIR="$HOME/telvax-bench-cache/rust-bench-target"
           bash scripts/run-arm64.sh $SCALES
 
       - name: Commit ARM64 results

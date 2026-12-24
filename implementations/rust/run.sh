@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
-BIN="$DIR/target/release/telvax-bench-rust"
+TARGET_DIR="${CARGO_TARGET_DIR:-$DIR/target}"
+BIN="$TARGET_DIR/release/telvax-bench-rust"
 if [ ! -x "$BIN" ]; then
   export PATH="${HOME:-/root}/.cargo/bin:$PATH"
   export CARGO_INCREMENTAL=0
