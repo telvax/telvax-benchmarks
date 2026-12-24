@@ -1,0 +1,11 @@
+{
+  "arch": "aarch64",
+  "date": "2026-12-24T19:35:05.829599+00:00",
+  "telvax_commit": "9657cf46b7ba4a66a992a6cde7336f65602050e5",
+  "scale": "small",
+  "protocol": "2 warm-up + 7 measured runs, median of 7, all 5 languages",
+  "os": "Linux-7.0.0-1013-oracle-aarch64-with-glibc2.39",
+  "runner": "self-hosted,linux,arm64,telvax-bench",
+  "summary": "results/aggregated/summary-arm64.json",
+  "raw": "results/raw-arm64/"
+}
